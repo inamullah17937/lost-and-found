@@ -1,0 +1,528 @@
+openapi: 3.0.3
+info:
+  title: Lost & Found Platform API
+  version: 1.0.0
+  description: >
+    Privacy-first lost-property reporting and recovery platform REST API (MERN stack).
+    All state-changing requests (POST, PUT, PATCH, DELETE) require HTTP-only cookie auth
+    (where marked) plus the X-Requested-With: XMLHttpRequest CSRF header.
+servers:
+  - url: /api/v1
+    description: Version 1 REST API
+paths:
+  /health:
+    get:
+      summary: Health check
+      tags: [Utility]
+      responses:
+        '200':
+          description: Service healthy
+        '503':
+          description: Database unavailable
+  /categories:
+    get:
+      summary: List active categories ordered
+      tags: [Categories]
+      responses:
+        '200':
+          description: Array of active categories
+  /contact:
+    post:
+      summary: Submit contact inquiry (5/hr per IP)
+      tags: [Utility]
+      responses:
+        '201':
+          description: Contact message recorded
+  /files/{key}:
+    get:
+      summary: Controlled image streaming (public listing photos or authorized claim evidence)
+      tags: [Files]
+      parameters:
+        - in: path
+          name: key
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Image binary stream
+        '404':
+          description: File not found or unauthorized
+  /auth/register:
+    post:
+      summary: Register a new member account
+      tags: [Auth]
+      responses:
+        '201': { description: Created user and set HTTP-only session cookie }
+        '400': { description: Validation error }
+        '409': { description: Email already registered }
+  /auth/login:
+    post:
+      summary: Log in with email and password
+      tags: [Auth]
+      responses:
+        '200': { description: Authenticated user and session cookie }
+        '401': { description: Invalid credentials }
+        '403': { description: Account suspended }
+        '429': { description: Too many failed login attempts }
+  /auth/logout:
+    post:
+      summary: Log out and clear session cookie
+      tags: [Auth]
+      responses:
+        '200': { description: Cookie cleared }
+  /auth/me:
+    get:
+      summary: Hydrate authenticated session
+      tags: [Auth]
+      responses:
+        '200': { description: Current user with privacy settings }
+        '401': { description: Unauthenticated }
+  /auth/change-password:
+    post:
+      summary: Change password and rotate tokenVersion
+      tags: [Auth]
+      responses:
+        '200': { description: Password changed and cookie re-issued }
+  /auth/forgot-password:
+    post:
+      summary: Request single-use password reset token
+      tags: [Auth]
+      responses:
+        '200': { description: Neutral response }
+  /auth/reset-password:
+    post:
+      summary: Reset password using token
+      tags: [Auth]
+      responses:
+        '200': { description: Password reset complete }
+  /auth/deactivate:
+    post:
+      summary: Deactivate and anonymise own account
+      tags: [Auth]
+      responses:
+        '200': { description: Account deactivated }
+  /users/me:
+    get:
+      summary: Get own profile and privacy settings
+      tags: [Profile]
+      responses: { '200': { description: Own user profile } }
+    patch:
+      summary: Update own profile and privacy preferences
+      tags: [Profile]
+      responses: { '200': { description: Updated profile } }
+  /users/me/avatar:
+    post:
+      summary: Upload profile avatar image
+      tags: [Profile]
+      responses: { '200': { description: Updated avatar } }
+  /users/me/summary:
+    get:
+      summary: Member dashboard activity counts
+      tags: [Profile]
+      responses: { '200': { description: Summary counts } }
+  /users/me/listings:
+    get:
+      summary: List own listings filtered by status with counts
+      tags: [Listings]
+      responses: { '200': { description: Paginated own listings and status counts } }
+  /users/me/export:
+    get:
+      summary: Export own data as JSON
+      tags: [Profile]
+      responses: { '200': { description: JSON export } }
+  /users/{id}/public:
+    get:
+      summary: Public member card
+      tags: [Profile]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses: { '200': { description: Public profile summary } }
+  /listings:
+    get:
+      summary: Public search and filter listings
+      tags: [Listings]
+      responses: { '200': { description: Paginated public-safe listings } }
+    post:
+      summary: Create lost or found listing (multipart/form-data or JSON)
+      tags: [Listings]
+      responses: { '201': { description: Listing created } }
+  /listings/recent:
+    get:
+      summary: Latest 6 public listings for Home page
+      tags: [Listings]
+      responses: { '200': { description: 6 recent listings } }
+  /listings/{slug}:
+    get:
+      summary: Public listing detail by slug
+      tags: [Listings]
+      parameters:
+        - { in: path, name: slug, required: true, schema: { type: string } }
+      responses: { '200': { description: Public-safe listing details } }
+  /listings/{id}:
+    patch:
+      summary: Update own listing
+      tags: [Listings]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses: { '200': { description: Updated listing } }
+    delete:
+      summary: Soft-delete own listing
+      tags: [Listings]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses: { '200': { description: Soft-deleted } }
+  /listings/{id}/private:
+    get:
+      summary: Owner or staff private listing detail including privateClues
+      tags: [Listings]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses: { '200': { description: Owner listing view } }
+  /listings/{id}/matches:
+    get:
+      summary: Unconfirmed rule-based possible matches for own listing
+      tags: [Matches]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses: { '200': { description: Possible match suggestions } }
+  /listings/{id}/close:
+    post:
+      summary: Close own active listing with reason
+      tags: [Listings]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses: { '200': { description: Closed listing } }
+  /listings/{id}/renew:
+    post:
+      summary: Renew active or expired listing
+      tags: [Listings]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses: { '200': { description: Renewed listing } }
+  /listings/{id}/archive:
+    post:
+      summary: Archive closed/expired/resolved listing
+      tags: [Listings]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses: { '200': { description: Archived } }
+  /listings/{id}/unarchive:
+    post:
+      summary: Unarchive listing
+      tags: [Listings]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses: { '200': { description: Unarchived } }
+  /matches/{id}/dismiss:
+    post:
+      summary: Dismiss a possible match suggestion for current owner
+      tags: [Matches]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses: { '200': { description: Dismissed } }
+  /matches/{id}/invite:
+    post:
+      summary: Finder invites lost-listing owner to submit a claim
+      tags: [Matches]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses: { '200': { description: Notification sent } }
+  /listings/{id}/claims:
+    post:
+      summary: Submit ownership claim or finder offer
+      tags: [Claims]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses: { '201': { description: Claim created } }
+  /claims:
+    get:
+      summary: List claims submitted or received
+      tags: [Claims]
+      responses: { '200': { description: Paginated claims } }
+  /claims/{id}:
+    get:
+      summary: Get claim detail (private clues shown only to finder and staff)
+      tags: [Claims]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses: { '200': { description: Claim detail } }
+  /claims/{id}/request-info:
+    post:
+      summary: Finder requests supplementary verification info
+      tags: [Claims]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses: { '200': { description: Updated claim } }
+  /claims/{id}/respond-info:
+    post:
+      summary: Claimant replies to info request
+      tags: [Claims]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses: { '200': { description: Updated claim } }
+  /claims/{id}/accept:
+    post:
+      summary: Finder accepts claim, opens private chat, rejects other open claims
+      tags: [Claims]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses: { '200': { description: Claim accepted } }
+  /claims/{id}/reject:
+    post:
+      summary: Finder rejects claim with reasonCategory
+      tags: [Claims]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses: { '200': { description: Claim rejected } }
+  /claims/{id}/dispute:
+    post:
+      summary: Claimant disputes rejection once within 7 days
+      tags: [Claims]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses: { '200': { description: Claim disputed } }
+  /claims/{id}/escalate:
+    post:
+      summary: Finder escalates suspicious claim to moderators
+      tags: [Claims]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses: { '200': { description: Claim escalated } }
+  /claims/{id}/withdraw:
+    post:
+      summary: Claimant withdraws claim
+      tags: [Claims]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses: { '200': { description: Claim withdrawn } }
+  /claims/{id}/confirm-handover:
+    post:
+      summary: Dual handover confirmation; resolves listing when both confirm
+      tags: [Claims]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses: { '200': { description: Handover recorded } }
+  /listings/{id}/inquiries:
+    post:
+      summary: Start or reuse listing inquiry conversation
+      tags: [Messaging]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses: { '201': { description: Message sent } }
+  /conversations:
+    get:
+      summary: List user conversations with unread counts
+      tags: [Messaging]
+      responses: { '200': { description: Conversations list } }
+  /conversations/unread-count:
+    get:
+      summary: Total unread message count
+      tags: [Messaging]
+      responses: { '200': { description: Unread count } }
+  /conversations/{id}/messages:
+    get:
+      summary: Fetch conversation messages and mark read
+      tags: [Messaging]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses: { '200': { description: Messages and conversation } }
+    post:
+      summary: Send message in conversation
+      tags: [Messaging]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses: { '201': { description: Message created } }
+  /conversations/{id}/read:
+    post:
+      summary: Mark conversation read
+      tags: [Messaging]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses: { '200': { description: Marked read } }
+  /conversations/{id}/block:
+    post:
+      summary: Block or unblock conversation
+      tags: [Messaging]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses: { '200': { description: Block state toggled } }
+  /notifications:
+    get:
+      summary: Paginated notifications
+      tags: [Notifications]
+      responses: { '200': { description: Notifications list } }
+  /notifications/unread-count:
+    get:
+      summary: Unread notification count
+      tags: [Notifications]
+      responses: { '200': { description: Count } }
+  /notifications/read-all:
+    post:
+      summary: Mark all notifications read
+      tags: [Notifications]
+      responses: { '200': { description: Marked all read } }
+  /notifications/{id}/read:
+    post:
+      summary: Mark single notification read
+      tags: [Notifications]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses: { '200': { description: Marked read } }
+  /reports:
+    post:
+      summary: Submit abuse/spam/scam report on listing, user, message, or claim
+      tags: [Reports]
+      responses: { '201': { description: Report created } }
+  /admin/stats:
+    get:
+      summary: Staff dashboard counts
+      tags: [Admin]
+      responses: { '200': { description: Dashboard counts } }
+  /admin/stats/trends:
+    get:
+      summary: 30-day listing/resolution trend and top 5 categories
+      tags: [Admin]
+      responses: { '200': { description: Trends data } }
+  /admin/listings:
+    get:
+      summary: Staff listing moderation table
+      tags: [Admin]
+      responses: { '200': { description: Paginated listings } }
+  /admin/listings/{id}/hide:
+    post:
+      summary: Hide listing with reason
+      tags: [Admin]
+      parameters: [{ in: path, name: id, required: true, schema: { type: string } }]
+      responses: { '200': { description: Hidden } }
+  /admin/listings/{id}/unhide:
+    post:
+      summary: Unhide listing
+      tags: [Admin]
+      parameters: [{ in: path, name: id, required: true, schema: { type: string } }]
+      responses: { '200': { description: Unhidden } }
+  /admin/listings/{id}/restore:
+    post:
+      summary: Restore soft-deleted listing
+      tags: [Admin]
+      parameters: [{ in: path, name: id, required: true, schema: { type: string } }]
+      responses: { '200': { description: Restored } }
+  /admin/listings/{id}/approve:
+    post:
+      summary: Approve pending_review listing
+      tags: [Admin]
+      parameters: [{ in: path, name: id, required: true, schema: { type: string } }]
+      responses: { '200': { description: Approved } }
+  /admin/listings/{id}:
+    patch:
+      summary: Staff edit to remove inappropriate text
+      tags: [Admin]
+      parameters: [{ in: path, name: id, required: true, schema: { type: string } }]
+      responses: { '200': { description: Edited } }
+  /admin/claims:
+    get:
+      summary: Disputed claims queue
+      tags: [Admin]
+      responses: { '200': { description: Disputed claims } }
+  /admin/claims/{id}/resolve:
+    post:
+      summary: Resolve disputed claim (uphold_rejection, overturn_to_accepted, request_more_info)
+      tags: [Admin]
+      parameters: [{ in: path, name: id, required: true, schema: { type: string } }]
+      responses: { '200': { description: Resolved } }
+  /admin/reports:
+    get:
+      summary: Moderation reports queue
+      tags: [Admin]
+      responses: { '200': { description: Paginated reports } }
+  /admin/reports/{id}:
+    get:
+      summary: Report detail with evidence snapshot
+      tags: [Admin]
+      parameters: [{ in: path, name: id, required: true, schema: { type: string } }]
+      responses: { '200': { description: Report detail } }
+    patch:
+      summary: Assign or add internal note
+      tags: [Admin]
+      parameters: [{ in: path, name: id, required: true, schema: { type: string } }]
+      responses: { '200': { description: Updated report } }
+  /admin/reports/{id}/action:
+    post:
+      summary: Execute moderation action on report
+      tags: [Admin]
+      parameters: [{ in: path, name: id, required: true, schema: { type: string } }]
+      responses: { '200': { description: Action executed } }
+  /admin/users:
+    get:
+      summary: Search and filter users
+      tags: [Admin]
+      responses: { '200': { description: Paginated users } }
+  /admin/users/{id}:
+    get:
+      summary: User detail with activity counts
+      tags: [Admin]
+      parameters: [{ in: path, name: id, required: true, schema: { type: string } }]
+      responses: { '200': { description: User detail } }
+  /admin/users/{id}/suspend:
+    post:
+      summary: Suspend user account
+      tags: [Admin]
+      parameters: [{ in: path, name: id, required: true, schema: { type: string } }]
+      responses: { '200': { description: Suspended } }
+  /admin/users/{id}/reactivate:
+    post:
+      summary: Reactivate suspended account
+      tags: [Admin]
+      parameters: [{ in: path, name: id, required: true, schema: { type: string } }]
+      responses: { '200': { description: Reactivated } }
+  /admin/users/{id}/force-logout:
+    post:
+      summary: Force logout user by incrementing tokenVersion
+      tags: [Admin]
+      parameters: [{ in: path, name: id, required: true, schema: { type: string } }]
+      responses: { '200': { description: Logged out } }
+  /admin/users/{id}/role:
+    patch:
+      summary: Admin-only role change
+      tags: [Admin]
+      parameters: [{ in: path, name: id, required: true, schema: { type: string } }]
+      responses: { '200': { description: Role updated } }
+  /admin/categories:
+    get:
+      summary: Admin list all categories
+      tags: [Admin]
+      responses: { '200': { description: Categories list } }
+    post:
+      summary: Admin create category
+      tags: [Admin]
+      responses: { '201': { description: Category created } }
+  /admin/categories/{id}:
+    patch:
+      summary: Admin update category
+      tags: [Admin]
+      parameters: [{ in: path, name: id, required: true, schema: { type: string } }]
+      responses: { '200': { description: Updated } }
+  /admin/settings:
+    get:
+      summary: Get platform expiry and match settings
+      tags: [Admin]
+      responses: { '200': { description: Settings } }
+    patch:
+      summary: Update platform expiry and match settings
+      tags: [Admin]
+      responses: { '200': { description: Settings updated } }
+  /admin/audit-logs:
+    get:
+      summary: Read-only append-only audit log
+      tags: [Admin]
+      responses: { '200': { description: Paginated audit logs } }
+  /admin/contact-messages:
+    get:
+      summary: List contact messages
+      tags: [Admin]
+      responses: { '200': { description: Paginated contact messages } }
+  /admin/contact-messages/{id}:
+    patch:
+      summary: Mark contact message handled
+      tags: [Admin]
+      parameters: [{ in: path, name: id, required: true, schema: { type: string } }]
+      responses: { '200': { description: Updated } }

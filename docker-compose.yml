@@ -1,0 +1,59 @@
+version: '3.9'
+
+services:
+  mongo:
+    image: mongo:7
+    restart: unless-stopped
+    ports:
+      - '27017:27017'
+    volumes:
+      - mongo_data:/data/db
+    command: ['--replSet', 'rs0', '--bind_ip_all']
+    healthcheck:
+      test: >
+        mongosh --quiet --eval "try { rs.status().ok } catch (e) { rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'mongo:27017' }] }).ok }"
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  server:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      mongo:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 5000
+      MONGODB_URI: mongodb://mongo:27017/lostfound?replicaSet=rs0
+      JWT_SECRET: ${JWT_SECRET:-change_this_to_a_32_byte_random_secret_string}
+      JWT_EXPIRES_IN: 7d
+      COOKIE_NAME: lf_session
+      COOKIE_SECURE: 'false'
+      CLIENT_ORIGIN: ${CLIENT_ORIGIN:-http://localhost:5173}
+      BCRYPT_COST: 12
+      UPLOAD_DIR: ./uploads
+      MAX_UPLOAD_MB: 5
+      LISTING_EXPIRY_DAYS: 90
+      MATCH_MIN_SCORE: 55
+      REQUIRE_EMAIL_VERIFICATION: 'false'
+    volumes:
+      - uploads_data:/app/uploads
+    ports:
+      - '5000:5000'
+
+  client:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      - server
+    ports:
+      - '5173:80'
+
+volumes:
+  mongo_data:
+  uploads_data:

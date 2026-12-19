@@ -1,0 +1,12 @@
+# Assumptions & Design Decisions
+
+Per SRS Section 13.5(6) and Section 14.4:
+
+1. **Workspace Layout (`backend/` and `frontend/`)**: The existing workspace initialized `backend/` and `frontend/` directories; all internal folder structures strictly follow SRS Sections 3.3 (`src/config`, `src/models`, `src/routes`, `src/controllers`, `src/services`, `src/middleware`, `src/validators`, `src/serializers`, `src/utils`, `src/jobs`, `src/seeds`, `src/app.js`, `src/server.js`, `tests/`, `uploads/`) and 3.4 (`src/api`, `src/components`, `src/context`, `src/hooks`, `src/pages`, `src/routes`, `src/utils`, `src/content`). Root `package.json` scripts (`dev`, `build`, `start`, `seed`, `test`, `lint`) orchestrate both tiers cleanly.
+2. **Email Verification & SMTP (OI-01)**: Disabled by default (`REQUIRE_EMAIL_VERIFICATION=false`). All essential alerts are delivered via persistent in-app `Notification` records. Optional `nodemailer` adapter fails silently (`NFR-REL-05`) if SMTP is not configured; password reset links are logged in development.
+3. **Real-Time Messaging (OI-02)**: Short polling baseline (`10s` on open threads, `60s` for unread badge/bell counts per `FR-MSG-05` & `FR-NOT-02`).
+4. **File Storage (OI-03)**: Abstracted via `StorageService` (`save`, `delete`, `getStream`) writing to non-public `backend/uploads/`, re-encoded with `sharp` (EXIF/GPS stripped, resized max 1600px, 400px thumbnails), served only via `GET /api/v1/files/:key` with `X-Content-Type-Options: nosniff` and access control on claim evidence photos.
+5. **Offer Flow (OI-04)**: Included (`direction: "offer"` on `Claim`) so finders can respond to lost listings using the exact same verified workflow with roles appropriately swapped (`FR-CLM-17`).
+6. **MongoDB Transactions (`DR-02`)**: Multi-document state changes (`acceptClaim`, `confirmHandover`) attempt a Mongoose ClientSession transaction when connected to a replica set (e.g., MongoDB Atlas or test replica set), and gracefully fall back to ordered idempotent writes when running against a standalone local `mongod`.
+7. **CSRF Protection (`SEC-04`)**: Implemented using `SameSite=Lax` HTTP-only cookies combined with a required `X-Requested-With: XMLHttpRequest` header check on state-changing routes (`POST`, `PUT`, `PATCH`, `DELETE`) under `/api/v1`.
+8. **Password Hashing (`CON-6` / `SEC-01`)**: `bcryptjs` with configurable cost factor (`BCRYPT_COST=12`).
