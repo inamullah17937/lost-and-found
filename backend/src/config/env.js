@@ -19,7 +19,11 @@ export const env = {
   cookieSecure: process.env.COOKIE_SECURE === 'true' || process.env.NODE_ENV === 'production',
   clientOrigin: process.env.CLIENT_ORIGIN || 'http://localhost:5173',
   bcryptCost: parseInt(process.env.BCRYPT_COST || (process.env.NODE_ENV === 'test' ? '6' : '12'), 10),
-  uploadDir: path.resolve(__dirname, '../../', process.env.UPLOAD_DIR || './uploads'),
+  uploadDir: process.env.VERCEL
+    ? process.env.UPLOAD_DIR && process.env.UPLOAD_DIR.startsWith('/tmp')
+      ? process.env.UPLOAD_DIR
+      : '/tmp/uploads'
+    : path.resolve(__dirname, '../../', process.env.UPLOAD_DIR || './uploads'),
   maxUploadMb: parseInt(process.env.MAX_UPLOAD_MB || '5', 10),
   listingExpiryDays: parseInt(process.env.LISTING_EXPIRY_DAYS || '90', 10),
   matchMinScore: parseInt(process.env.MATCH_MIN_SCORE || '55', 10),

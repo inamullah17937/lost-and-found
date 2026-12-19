@@ -52,12 +52,16 @@ app.use(
   })
 );
 
-// 3. Explicit CORS allow-list (SEC-04, TC-SEC-02)
+// 3. Explicit CORS allow-list + same-origin support (SEC-04, TC-SEC-02)
 const allowedOrigins = env.clientOrigin.split(',').map((s) => s.trim()).filter(Boolean);
-app.use(
-  cors({
+app.use((req, res, next) => {
+  const host = req.get('host');
+  const proto = req.headers['x-forwarded-proto'] || req.protocol || 'http';
+  const sameOrigin = host ? `${proto}://${host}` : null;
+
+  return cors({
     origin: (origin, callback) => {
-      if (!origin || allowedOrigins.includes(origin)) {
+      if (!origin || allowedOrigins.includes(origin) || (sameOrigin && origin === sameOrigin)) {
         return callback(null, true);
       }
       const err = new Error('Origin not allowed by CORS policy.');
@@ -66,8 +70,8 @@ app.use(
       return callback(err);
     },
     credentials: true,
-  })
-);
+  })(req, res, next);
+});
 
 // 4. Compression (>1KB)
 app.use(compression({ threshold: 1024 }));
@@ -113,11 +117,11 @@ app.use('/api/v1/reports', reportRoutes);
 app.use('/api/v1/admin', adminRoutes);
 app.use('/api/v1', utilityRoutes);
 
-// 12. Serve built React SPA in production if available (OPS-02)
+// 12. Serve built React SPA in production if available (OPS-02; Vercel serves static files via CDN)
 const clientDist = path.resolve(__dirname, '../../frontend/dist');
-if (env.isProd && fs.existsSync(clientDist)) {
+if (env.isProd && !process.env.VERCEL && fs.existsSync(clientDist)) {
   app.use(express.static(clientDist));
-  app.get('*', (req, res, next) => {
+  app.get('/{*splat}', (req, res, next) => {
     if (req.path.startsWith('/api/')) return next();
     return res.sendFile(path.join(clientDist, 'index.html'));
   });
